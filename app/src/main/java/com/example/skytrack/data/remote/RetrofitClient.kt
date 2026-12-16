@@ -6,8 +6,11 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
 
-    private const val AVIATIONSTACK_BASE_URL =
-        "https://api.aviationstack.com/v1/"
+    private const val AIRLABS_BASE_URL =
+        "https://airlabs.co/api/v9/"
+
+    //private const val AVIATIONSTACK_BASE_URL =
+    //    "https://api.aviationstack.com/v1/"
 
     private const val OPENSKY_BASE_URL =
         "https://opensky-network.org/api/"
@@ -22,8 +25,11 @@ object RetrofitClient {
             .build()
     }
 
-    private val aviationstackRetrofit =
-        createRetrofit(AVIATIONSTACK_BASE_URL)
+    private val airLabsRetrofit =
+        createRetrofit(AIRLABS_BASE_URL)
+
+    //private val aviationstackRetrofit =
+    //    createRetrofit(AVIATIONSTACK_BASE_URL)
 
     private val openSkyRetrofit =
         createRetrofit(OPENSKY_BASE_URL)
@@ -31,10 +37,13 @@ object RetrofitClient {
     private val openSkyAuthRetrofit =
         createRetrofit(OPENSKY_AUTH_BASE_URL)
 
-    val aviationstackApi: AviationstackApi by lazy {
-        aviationstackRetrofit.create(AviationstackApi::class.java)
-    }
+    //val aviationstackApi: AviationstackApi by lazy {
+    //    aviationstackRetrofit.create(AviationstackApi::class.java)
+    //}
 
+    val airLabsApi: AirLabsApi by lazy {
+        airLabsRetrofit.create(AirLabsApi::class.java)
+    }
     val openSkyApi: OpenSkyApi by lazy {
         openSkyRetrofit.create(OpenSkyApi::class.java)
     }

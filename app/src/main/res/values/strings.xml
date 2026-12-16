@@ -1,3 +1,82 @@
 <resources>
-    <string name="app_name">SkyTrack</string>
+<string name="app_name">SkyTrack</string>
+
+<!-- APP / MAP -->
+<string name="nom_titre">SkyTrack - Montréal</string>
+<string name="avions_detectes">%1$d aéronefs détectés</string>
+<string name="vols_commerciaux">Vols commerciaux (%1$d)</string>
+<string name="actualiser">Actualiser</string>
+
+<!-- LOADING -->
+<string name="chargement_vols">Chargement des vols en direct...</string>
+<string name="chargement_vols_disponibles">Chargement des vols disponibles...</string>
+<string name="chargement_infos_supplementaires">Chargement des informations supplémentaires du vol...</string>
+
+<!-- ERRORS / EMPTY STATES -->
+<string name="reessayer">Réessayer</string>
+<string name="aucun_vol_disponible">Aucun vol commercial actuellement disponible.</string>
+<string name="vol_indisponible">Vol indisponible</string>
+<string name="aucun_vol_correspondant">Aucun vol correspondant trouvé.</string>
+<string name="vol_inconnu">Vol inconnu</string>
+<string name="compagnie_inconnue">Compagnie aérienne inconnue</string>
+<string name="aeronef_inconnu">Aéronef inconnu</string>
+<string name="information_indisponible">Non disponible</string>
+<string name="inconnu">Inconnu</string>
+
+<!-- FLIGHT DETAILS -->
+<string name="informations_vol">Informations sur le vol</string>
+<string name="compagnie_aerienne">Compagnie aérienne</string>
+<string name="aeronef">Aéronef</string>
+<string name="immatriculation">Immatriculation</string>
+
+<!-- DEPARTURE -->
+<string name="depart">Départ</string>
+<string name="aeroport">Aéroport</string>
+<string name="pays">Pays</string>
+<string name="terminal">Terminal</string>
+<string name="porte_embarquement">Porte d\'embarquement</string>
+<string name="heure">Heure</string>
+
+<!-- ARRIVAL -->
+<string name="arrivee">Arrivée</string>
+
+<!-- STATUS / POSITION -->
+<string name="statut">Statut</string>
+<string name="position">Position : %1$s, %2$s</string>
+
+<!-- FAVORITES -->
+<string name="favori_enregistre">♥ Enregistré</string>
+<string name="ajouter_aux_favoris">♡ Ajouter aux favoris</string>
+<string name="favoris">Favoris</string>
+<string name="vols_favoris">Vols favoris</string>
+<string name="nombre_vols_enregistres">%1$d vols enregistrés</string>
+<string name="aucun_vol_favori">Aucun vol favori pour le moment</string>
+<string name="selectionner_avion_favori">Sélectionnez un aéronef sur la carte et ajoutez-le à vos favoris.</string>
+<string name="supprimer">Supprimer</string>
+
+<!-- EXPANDED CARD -->
+<string name="reduire">Réduire</string>
+
+<!-- SEARCH -->
+<string name="rechercher_vols">Rechercher des vols</string>
+<string name="rechercher_description">Rechercher un aéronef par numéro de vol, compagnie aérienne ou immatriculation.</string>
+<string name="numero_vol_ou_compagnie">Numéro de vol ou compagnie aérienne</string>
+<string name="exemple_recherche">Exemple : AC864 ou Air Canada</string>
+<string name="effacer">Effacer</string>
+<string name="commencer_recherche">Entrez un numéro de vol ou une compagnie aérienne pour commencer.</string>
+<string name="resultats_trouves">%1$d résultats trouvés</string>
+<string name="voir_details_vol">Voir les détails du vol →</string>
+
+<!-- FLIGHT SCHOOLS -->
+<string name="ecoles_pilotage">Écoles de pilotage</string>
+<string name="decouvrir_ecoles">Découvrez les écoles d\'aviation et les cours de pilotage.</string>
+
+<!-- PROFILE -->
+<string name="mon_profil">Mon profil</string>
+<string name="gerer_profil">Gérez votre profil SkyTrack.</string>
+
+<!-- FLIGHT DETAILS SCREEN -->
+<string name="details_vol">Détails du vol</string>
+<string name="vol_selectionne">Vol sélectionné : %1$s</string>
+
 </resources>

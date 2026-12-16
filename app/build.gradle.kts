@@ -1,15 +1,15 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 
 
 android {
     namespace = "com.example.skytrack"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
 
 
     defaultConfig {
@@ -38,6 +38,12 @@ android {
             "AVIATIONSTACK_ACCESS_KEY",
             "\"${providers.gradleProperty("AVIATIONSTACK_ACCESS_KEY").orElse("").get()}\""
         )
+
+        buildConfigField(
+            "String",
+            "AIRLABS_API_KEY",
+            "\"${providers.gradleProperty("AIRLABS_API_KEY").orElse("").get()}\""
+        )
     }
 
     buildTypes {
@@ -49,13 +55,20 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         compose = true
         buildConfig = true
 
+    }
+}
+kotlin {
+    compilerOptions {
+        jvmTarget.set(
+            org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        )
     }
 }
 
@@ -85,4 +98,8 @@ dependencies {
         implementation(libs.androidx.lifecycle.runtime.compose)
 
     implementation("org.maplibre.gl:android-sdk:13.6.1")
+    // Room database
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.coil.compose)
 }

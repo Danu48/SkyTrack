@@ -1,6 +1,7 @@
 
 package com.example.skytrack.presentation.map
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
 import androidx.compose.foundation.layout.*
@@ -15,35 +16,43 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.skytrack.domain.model.Flight
-
+import android.graphics.BitmapFactory
 import com.google.gson.JsonObject
-
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
-
+import com.example.skytrack.R
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 import android.view.MotionEvent
+import org.maplibre.android.camera.CameraUpdateFactory
 
 private const val AIRCRAFT_SOURCE_ID = "aircraft-source"
-private const val AIRCRAFT_LAYER_ID = "aircraft-layer"
 
+@SuppressLint("SuspiciousIndentation")
 @Composable
 fun AircraftMapScreen(
     viewModel: FlightViewModel,
+    selectedFlight: Flight?,
+    onFlightSelected: (Flight?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
+    var mapController by remember {
+        mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null)
+    }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val currentFlights by rememberUpdatedState(uiState.flights)
+
+    val currentOnFlightSelected by rememberUpdatedState(onFlightSelected)
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -56,10 +65,6 @@ fun AircraftMapScreen(
 
     var mapReady by remember {
         mutableStateOf(false)
-    }
-
-    var selectedFlight by remember {
-        mutableStateOf<Flight?>(null)
     }
 
     val mapView = remember {
@@ -89,9 +94,12 @@ fun AircraftMapScreen(
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            mapView.onDestroy()
+
+            // Do not destroy the MapView here.
+            // The navigation destination may be restored later.
         }
     }
+
 
     Column(
         modifier = modifier.fillMaxSize()
@@ -110,18 +118,33 @@ fun AircraftMapScreen(
                 mapView.apply {
 
                     getMapAsync { map ->
-
+                        mapController = map
+                        Log.e(
+                            "SKYTRACK_MAP",
+                            "MAP ASYNC CALLBACK RECEIVED"
+                        )
                         map.setStyle(
                             Style.Builder().fromUri(
                                 "https://tiles.openfreemap.org/styles/liberty"
                             )
                         ) { style ->
-
+                            Log.e(
+                                "SKYTRACK_MAP",
+                                "MAP STYLE LOADED"
+                            )
                             map.cameraPosition =
                                 CameraPosition.Builder()
                                     .target(montreal)
                                     .zoom(9.0)
                                     .build()
+
+                            // ENABLE MAP GESTURES
+                            //map.uiSettings.apply {
+                            //    isZoomGesturesEnabled = true
+                            //    isScrollGesturesEnabled = true
+                            //    isRotateGesturesEnabled = true
+                            //    isTiltGesturesEnabled = true
+                            //}
 
                             // CREATE EMPTY GEOJSON SOURCE
                             val source = GeoJsonSource(
@@ -133,59 +156,141 @@ fun AircraftMapScreen(
 
                             style.addSource(source)
 
+                            Log.e(
+                                "SKYTRACK_MAP",
+                                "SOURCE ADDED: ${style.getSource(AIRCRAFT_SOURCE_ID) != null}"
+                            )
+
+
+// CREATE AIRCRAFT CIRCLE LAYER
+                            //val aircraftLayer = CircleLayer(
+                            //    AIRCRAFT_LAYER_ID,
+                            //    AIRCRAFT_SOURCE_ID
+                            //)
+//
+                            //aircraftLayer.withProperties(
+                            //    PropertyFactory.circleRadius(12f),
+                            //    PropertyFactory.circleColor("#FF0000"),
+                            //    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                            //    PropertyFactory.circleStrokeWidth(3f),
+                            //    PropertyFactory.circleOpacity(1f)
+                            //)
+
+// ADD LAYER ONLY ONCE
+                            //style.addLayer(aircraftLayer)
+// LOAD AIRCRAFT ICON
+                            val aircraftBitmap = BitmapFactory.decodeResource(
+                                context.resources,
+                                R.drawable.aircraft_icon
+                            )
+
+                            style.addImage(
+                                "aircraft-icon",
+                                aircraftBitmap
+                            )
+
+                            Log.e(
+                                "SKYTRACK_MAP",
+                                "AIRCRAFT ICON REGISTERED"
+                            )
+
                             // CREATE AIRCRAFT SYMBOL LAYER
-                            val aircraftLayer = SymbolLayer(
-                                AIRCRAFT_LAYER_ID,
+                            val aircraftSymbolLayer = SymbolLayer(
+                                "aircraft-symbol-layer",
                                 AIRCRAFT_SOURCE_ID
                             )
 
-                            aircraftLayer.withProperties(
+                            aircraftSymbolLayer.withProperties(
 
-                                // Airplane symbol
-                                PropertyFactory.textField("✈"),
+                                PropertyFactory.iconImage("aircraft-icon"),
 
-                                PropertyFactory.textSize(24f),
+                                PropertyFactory.iconSize(0.4f),
 
-                                // Rotate using aircraft heading
-                                PropertyFactory.textRotate(
+                                PropertyFactory.iconRotate(
                                     Expression.get("heading")
                                 ),
 
-                                PropertyFactory.textRotationAlignment("map"),
+                                PropertyFactory.iconRotationAlignment("map"),
 
-                                PropertyFactory.textAllowOverlap(true),
+                                PropertyFactory.iconAllowOverlap(true),
 
-                                PropertyFactory.textIgnorePlacement(true),
-
-                                PropertyFactory.textColor("#1565C0"),
-
-                                PropertyFactory.textHaloColor("#FFFFFF"),
-
-                                PropertyFactory.textHaloWidth(1.5f)
+                                PropertyFactory.iconIgnorePlacement(true)
                             )
 
-                            style.addLayer(aircraftLayer)
+                            style.addLayer(aircraftSymbolLayer)
+
+                            Log.e(
+                                "SKYTRACK_MAP",
+                                "AIRCRAFT SYMBOL LAYER ADDED"
+                            )
+
+                            Log.e(
+                                "SKYTRACK_MAP",
+                                "AIRCRAFT CIRCLE LAYER ADDED"
+                            )
+
+
+                            // TEMPORARY AIRCRAFT RENDERING TEST
+                            //val debugLayer = CircleLayer(
+                            //    "aircraft-debug-layer",
+                            //    AIRCRAFT_SOURCE_ID
+                            //)
+
+                            //debugLayer.withProperties(
+                            //    PropertyFactory.circleRadius(20f),
+                            //    PropertyFactory.circleColor("#FF0000"),
+                            //    PropertyFactory.circleOpacity(1f),
+                            //    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                            //    PropertyFactory.circleStrokeWidth(3f)
+                            //)
+                            //style.addLayer(debugLayer)
 
                             // AIRCRAFT CLICK LISTENER
+
                             map.addOnMapClickListener { latLng ->
 
                                 val screenPoint = map.projection.toScreenLocation(latLng)
 
+                                val clickRect = android.graphics.RectF(
+                                    screenPoint.x - 40f,
+                                    screenPoint.y - 40f,
+                                    screenPoint.x + 40f,
+                                    screenPoint.y + 40f
+                                )
+
                                 val features = map.queryRenderedFeatures(
-                                    screenPoint,
-                                    AIRCRAFT_LAYER_ID
+                                    clickRect,
+                                    "aircraft-symbol-layer"
                                 )
 
                                 if (features.isNotEmpty()) {
 
-                                    val icao24 = features[0]
+                                    val icao24 = features.first()
                                         .getStringProperty("icao24")
 
-                                    selectedFlight = uiState.flights.find {
+                                    val flight = currentFlights.find {
                                         it.id.equals(icao24, ignoreCase = true)
                                     }
+
+                                    if (flight != null) {
+                                        Log.d(
+                                            "SKYTRACK_CLICK",
+                                            "Selected aircraft: ${flight.id}"
+                                        )
+
+                                        currentOnFlightSelected(flight)
+                                    } else {
+                                        Log.w(
+                                            "SKYTRACK_CLICK",
+                                            "Aircraft not found in flights: $icao24"
+                                        )
+                                    }
+
                                 } else {
-                                    selectedFlight = null
+                                    Log.d(
+                                        "SKYTRACK_CLICK",
+                                        "No aircraft marker detected"
+                                    )
                                 }
 
                                 true
@@ -194,6 +299,11 @@ fun AircraftMapScreen(
                             aircraftSource = source
 
                             mapReady = true
+
+                            Log.e(
+                                "SKYTRACK_MAP",
+                                "MAP INITIALIZED SUCCESSFULLY"
+                            )
                         }
                     }
                 }
@@ -205,15 +315,30 @@ fun AircraftMapScreen(
 
         Log.d(
             "SKYTRACK_MAP",
-            "LaunchedEffect triggered. mapReady=$mapReady"
+            "MAP SCREEN COMPOSED - mapReady=$mapReady"
         )
 
 // UPDATE AIRCRAFT POSITIONS
 // UPDATE AIRCRAFT POSITIONS
+// UPDATE AIRCRAFT POSITIONS FROM FLIGHTS
         LaunchedEffect(
             mapReady,
+            uiState.flights,
             uiState.aircraftPositions
         ) {
+            Log.e(
+                "SKYTRACK_MAP",
+                "UPDATE EFFECT STARTED - mapReady=$mapReady"
+            )
+
+            Log.e(
+                "SKYTRACK_MAP",
+                "Flights available: ${uiState.flights.size}"
+            )
+            Log.e(
+                "SKYTRACK_MAP",
+                "Checking map readiness"
+            )
 
             if (!mapReady) {
                 return@LaunchedEffect
@@ -222,42 +347,48 @@ fun AircraftMapScreen(
             val source = aircraftSource
                 ?: return@LaunchedEffect
 
-            val features = uiState.aircraftPositions.mapNotNull { aircraft ->
 
-                val latitude = aircraft.latitude
+                uiState.flights.take(5).forEach { flight ->
+                    Log.d(
+                        "SKYTRACK_MAP",
+                        "AIRCRAFT: ${flight.id}, ${flight.latitude}, ${flight.longitude}"
+                    )
+                }
+
+                val features = uiState.flights.mapNotNull { flight ->
+
+                val latitude = flight.latitude
                     ?.takeIf {
                         it.isFinite() && it in -90.0..90.0
                     }
                     ?: return@mapNotNull null
 
-                val longitude = aircraft.longitude
+                val longitude = flight.longitude
                     ?.takeIf {
                         it.isFinite() && it in -180.0..180.0
                     }
                     ?: return@mapNotNull null
 
-                val matchingFlight = uiState.flights.find {
-                    it.id.equals(aircraft.icao24, ignoreCase = true)
+                // Retrieve heading from OpenSky
+                val aircraft = uiState.aircraftPositions.find {
+                    it.icao24.equals(flight.id, ignoreCase = true)
                 }
 
                 val properties = JsonObject().apply {
 
-                    aircraft.heading?.let { heading ->
-                        if (heading.isFinite()) {
-                            addProperty("heading", heading)
-                        }
-                    }
-
                     addProperty(
                         "icao24",
-                        aircraft.icao24
+                        flight.id
+                    )
+
+                    addProperty(
+                        "heading",
+                        aircraft?.heading?.takeIf { it.isFinite() } ?: 0.0
                     )
 
                     addProperty(
                         "flightNumber",
-                        matchingFlight?.flightNumber
-                            ?: aircraft.callsign
-                            ?: "Unknown aircraft"
+                        flight.flightNumber ?: "Unknown aircraft"
                     )
                 }
 
@@ -269,7 +400,7 @@ fun AircraftMapScreen(
 
             Log.d(
                 "SKYTRACK_MAP",
-                "OpenSky aircraft received: ${uiState.aircraftPositions.size}"
+                "Flights received: ${uiState.flights.size}"
             )
 
             Log.d(
@@ -277,9 +408,110 @@ fun AircraftMapScreen(
                 "GeoJSON features created: ${features.size}"
             )
 
-            source.setGeoJson(
-                FeatureCollection.fromFeatures(
-                    features.toTypedArray()
+            // tester avec un faux avion
+            //val testFeature = Feature.fromGeometry(
+            //    Point.fromLngLat(-73.5673, 45.5017)
+            //)
+
+
+            mapController?.getStyle { style ->
+
+                val currentSource =
+                    style.getSourceAs<GeoJsonSource>(AIRCRAFT_SOURCE_ID)
+
+                if (currentSource != null) {
+
+                    currentSource.setGeoJson(
+                        FeatureCollection.fromFeatures(
+                            features.toTypedArray()
+                        )
+                    )
+
+                    Log.d(
+                        "SKYTRACK_MAP",
+                        "Aircraft source updated: ${features.size}"
+                    )
+                }
+            }
+
+            Log.e(
+                "SKYTRACK_MAP",
+                "SUBMITTED FEATURE COUNT: ${features.size}"
+            )
+
+            Log.e(
+                "SKYTRACK_MAP",
+                "SOURCE ID: ${source.id}"
+            )
+
+            Log.e(
+                "SKYTRACK_MAP",
+                "STYLE SOURCE EXISTS: ${
+                    mapController?.style?.getSource(AIRCRAFT_SOURCE_ID) != null
+                }"
+            )
+            mapController?.getStyle { style ->
+
+                val updatedSource =
+                    style.getSourceAs<GeoJsonSource>(AIRCRAFT_SOURCE_ID)
+
+                Log.e(
+                    "SKYTRACK_MAP",
+                    "SOURCE EXISTS AFTER UPDATE: ${updatedSource != null}"
+                )
+
+                Log.e(
+                    "SKYTRACK_MAP",
+                    "SOURCE OBJECT MATCHES: ${updatedSource === source}"
+                )
+            }
+
+            Log.e(
+                "SKYTRACK_MAP",
+                "HARDCODED AIRCRAFT TEST SUBMITTED"
+            )
+            Log.e(
+                "SKYTRACK_MAP",
+                "GEOJSON BEFORE UPDATE: ${
+                    FeatureCollection.fromFeatures(
+                        features.toTypedArray()
+                    ).toJson()
+                }"
+            )
+            Log.e(
+                "SKYTRACK_MAP",
+                "SOURCE BEFORE UPDATE: ${
+                    mapController?.style?.getSource(AIRCRAFT_SOURCE_ID) != null
+                }"
+            )
+
+            Log.e(
+                "SKYTRACK_MAP",
+                "SAME SOURCE OBJECT: ${
+                    mapController?.style?.getSource(AIRCRAFT_SOURCE_ID) === source
+                }"
+            )
+
+
+        }
+
+
+        // MOVE CAMERA TO SELECTED AIRCRAFT
+        LaunchedEffect(mapReady, selectedFlight?.id) {
+
+            val flight = selectedFlight ?: return@LaunchedEffect
+
+            val latitude = flight.latitude ?: return@LaunchedEffect
+            val longitude = flight.longitude ?: return@LaunchedEffect
+
+            if (!latitude.isFinite() || !longitude.isFinite()) {
+                return@LaunchedEffect
+            }
+
+            mapController?.animateCamera(
+                CameraUpdateFactory.newLatLngZoom(
+                    LatLng(latitude, longitude),
+                    11.5
                 )
             )
         }
@@ -297,12 +529,6 @@ fun AircraftMapScreen(
                     it.latitude != null && it.longitude != null
                 }} aircraft detected"
             )
-
-            Button(
-                onClick = viewModel::loadFlights
-            ) {
-                Text("Refresh")
-            }
         }
     }
 }

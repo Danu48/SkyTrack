@@ -5,44 +5,109 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 import com.example.skytrack.BuildConfig
+import com.example.skytrack.data.local.DatabaseProvider
+import com.example.skytrack.data.repository.UserRepository
 import com.example.skytrack.data.repository.RealFlightRepository
+import com.example.skytrack.data.repository.RealFavoriteFlightRepository
+
 import com.example.skytrack.presentation.*
+import com.example.skytrack.presentation.auth.AuthViewModel
+import com.example.skytrack.presentation.auth.AuthViewModelFactory
+import com.example.skytrack.presentation.auth.LoginScreen
+import com.example.skytrack.presentation.auth.RegisterScreen
 import com.example.skytrack.presentation.map.FlightViewModel
 import com.example.skytrack.presentation.map.FlightViewModelFactory
+import com.example.skytrack.presentation.profile.ProfileViewModel
+import com.example.skytrack.presentation.profile.ProfileViewModelFactory
+import com.example.skytrack.presentation.profile.ProfileScreen
 
 @Composable
 fun SkyTrackNavigation() {
 
-    // Navigation controller
     val navController = rememberNavController()
 
-    // Create ONE shared real repository
-    val repository = remember {
-        RealFlightRepository(
-            apiKey = BuildConfig.AVIATIONSTACK_ACCESS_KEY
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    // ROOM DATABASE
+    val database = remember(context) {
+        DatabaseProvider.getDatabase(context)
+    }
+
+    // USER REPOSITORY
+    val userRepository = remember(database) {
+        UserRepository(database.userDao())
+    }
+
+    // FAVORITE REPOSITORY
+    val favoriteRepository = remember(database) {
+        RealFavoriteFlightRepository(
+            database.favoriteFlightDao()
         )
     }
 
-    // Create ONE shared Flight ViewModel
-    val flightViewModel: FlightViewModel = viewModel(
-        factory = remember(repository) {
-            FlightViewModelFactory(repository)
+    // SHARED AUTH VIEWMODEL
+    val authViewModel: AuthViewModel = viewModel(
+        factory = remember(userRepository) {
+            AuthViewModelFactory(userRepository)
         }
     )
 
-    // Current navigation destination
+    val authState by authViewModel.uiState
+        .collectAsStateWithLifecycle()
+
+    // PROFILE VIEWMODEL
+    val profileViewModel: ProfileViewModel = viewModel(
+        factory = remember(userRepository) {
+            ProfileViewModelFactory(userRepository)
+        }
+    )
+
+    // FLIGHT REPOSITORY
+    val repository = remember {
+        RealFlightRepository(
+            apiKey = BuildConfig.AIRLABS_API_KEY
+        )
+    }
+
+    // SHARED FLIGHT VIEWMODEL
+    val flightViewModel: FlightViewModel = viewModel(
+        factory = remember(repository, favoriteRepository) {
+            FlightViewModelFactory(
+                repository,
+                favoriteRepository
+            )
+        }
+    )
+
+    // KEEP FAVORITES CONNECTED TO THE LOGGED-IN USER
+    LaunchedEffect(authState.currentUser?.id) {
+        flightViewModel.setCurrentUser(
+            authState.currentUser?.id
+        )
+    }
+
+    // SCREEN TO OPEN AFTER LOGIN
+    var destinationAfterAuth by remember {
+        mutableStateOf(Screen.Map.route)
+    }
+    // CURRENT DESTINATION
     val backStackEntry by
     navController.currentBackStackEntryAsState()
 
     val currentRoute = backStackEntry?.destination?.route
 
-    // Bottom navigation destinations
+    // BOTTOM NAVIGATION
     val bottomScreens = listOf(
         Screen.Map,
         Screen.Search,
@@ -51,11 +116,16 @@ fun SkyTrackNavigation() {
         Screen.Profile
     )
 
-    val showBottomBar = currentRoute != null &&
-            currentRoute in bottomScreens.map { it.route }
+    val protectedRoutes = listOf(
+        Screen.Favorites.route,
+        Screen.Profile.route
+    )
+
+    val showBottomBar = currentRoute != null
 
     Scaffold(
         bottomBar = {
+
             if (showBottomBar) {
 
                 NavigationBar {
@@ -63,16 +133,31 @@ fun SkyTrackNavigation() {
                     bottomScreens.forEach { screen ->
 
                         NavigationBarItem(
+
                             selected = currentRoute == screen.route,
 
                             onClick = {
-                                navController.navigate(screen.route) {
-                                    popUpTo(Screen.Map.route) {
-                                        saveState = true
+
+                                if (screen.route in protectedRoutes &&
+                                    authState.currentUser == null
+                                ) {
+
+                                    destinationAfterAuth = screen.route
+
+                                    navController.navigate(Screen.Login.route) {
+                                        launchSingleTop = true
                                     }
 
-                                    launchSingleTop = true
-                                    restoreState = true
+                                } else {
+
+                                    navController.navigate(screen.route) {
+
+                                        popUpTo(Screen.Map.route) {
+                                            inclusive = false
+                                        }
+
+                                        launchSingleTop = true
+                                    }
                                 }
                             },
 
@@ -96,34 +181,178 @@ fun SkyTrackNavigation() {
             modifier = Modifier.padding(innerPadding)
         ) {
 
-            // MAP SCREEN
+            // MAP - NO LOGIN REQUIRED
             composable(Screen.Map.route) {
+
                 MapScreen(
                     viewModel = flightViewModel
                 )
             }
 
-            // SEARCH SCREEN
+            // SEARCH - NO LOGIN REQUIRED
             composable(Screen.Search.route) {
-                SearchScreen()
+
+                SearchScreen(
+                    viewModel = flightViewModel,
+
+                    onFlightSelected = { flightId ->
+
+                        flightViewModel.selectFlight(flightId)
+
+                        navController.navigate(Screen.Map.route) {
+                            popUpTo(Screen.Map.route) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
             }
 
-            // FAVORITES SCREEN
+            // FAVORITES - LOGIN REQUIRED
             composable(Screen.Favorites.route) {
-                FavoritesScreen()
+
+                if (authState.currentUser != null) {
+
+                    FavoritesScreen(
+                        viewModel = flightViewModel
+                    )
+
+                } else {
+
+                    LaunchedEffect(Unit) {
+                        destinationAfterAuth = Screen.Favorites.route
+                        navController.navigate(Screen.Login.route) {
+                            popUpTo(Screen.Favorites.route) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                }
             }
 
-            // FLIGHT SCHOOLS SCREEN
+            // FLIGHT SCHOOLS - NO LOGIN REQUIRED
             composable(Screen.Schools.route) {
+
                 SchoolsScreen()
             }
 
-            // PROFILE SCREEN
+            // PROFILE - LOGIN REQUIRED
             composable(Screen.Profile.route) {
-                ProfileScreen()
+
+                if (authState.currentUser != null) {
+
+                    val user = authState.currentUser!!
+
+                    LaunchedEffect(user.id) {
+                        profileViewModel.loadProfile(user.id)
+                    }
+
+                    ProfileScreen(
+                        viewModel = profileViewModel,
+
+                        onLogout = {
+                            authViewModel.logout()
+
+                            navController.navigate(Screen.Map.route) {
+                                popUpTo(Screen.Map.route) {
+                                    inclusive = false
+                                }
+                                launchSingleTop = true
+                            }
+                        },
+
+                        onDeleteAccount = {
+
+                            val user = authState.currentUser
+
+                            if (user != null) {
+                                coroutineScope.launch {
+
+                                    favoriteRepository.deleteAllFavorites(
+                                        user.id
+                                    )
+
+                                    userRepository.deleteUser(user)
+
+                                    authViewModel.logout()
+
+                                    navController.navigate(Screen.Map.route) {
+                                        popUpTo(Screen.Map.route) {
+                                            inclusive = false
+                                        }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        }
+                    )
+
+                } else {
+
+                    LaunchedEffect(Unit) {
+                        destinationAfterAuth = Screen.Profile.route
+                        navController.navigate(Screen.Login.route) {
+                            popUpTo(Screen.Profile.route) {
+                                inclusive = true
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                }
             }
 
-            // FLIGHT DETAILS SCREEN
+            // LOGIN
+            composable(Screen.Login.route) {
+
+                LoginScreen(
+                    viewModel = authViewModel,
+
+                    onLoginSuccess = {
+
+                        navController.navigate(destinationAfterAuth) {
+
+                            popUpTo(Screen.Map.route) {
+                                inclusive = false
+                            }
+
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onNavigateToRegister = {
+                        navController.navigate(Screen.Register.route)
+                    }
+                )
+            }
+
+            // REGISTER
+            composable(Screen.Register.route) {
+
+                RegisterScreen(
+                    viewModel = authViewModel,
+
+                    onRegisterSuccess = {
+
+                        navController.navigate(destinationAfterAuth) {
+
+                            popUpTo(Screen.Login.route) {
+                                inclusive = true
+                            }
+
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onNavigateToLogin = {
+
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            // FLIGHT DETAILS
             composable(
                 route = Screen.FlightDetails.route,
                 arguments = listOf(
@@ -142,7 +371,6 @@ fun SkyTrackNavigation() {
     }
 }
 
-// Navigation labels
 private fun screenLabel(screen: Screen): String {
     return when (screen) {
         Screen.Map -> "Map"
@@ -154,7 +382,6 @@ private fun screenLabel(screen: Screen): String {
     }
 }
 
-// Navigation icons
 private fun screenIcon(screen: Screen): String {
     return when (screen) {
         Screen.Map -> "🌍"
